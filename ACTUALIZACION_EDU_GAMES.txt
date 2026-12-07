@@ -1,0 +1,1 @@
+Paquete consolidado EDU GAMES. Para una instalación nueva, sigue LEEME_INSTALACION.txt e importa únicamente sql/INSTALACION_DESDE_CERO.sql. No importes respaldos ni migraciones antiguas.

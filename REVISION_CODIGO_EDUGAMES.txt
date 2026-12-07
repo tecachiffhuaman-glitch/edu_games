@@ -1,0 +1,338 @@
+REVISION DEL PROYECTO EDU GAMES
+Fecha: 11/26/2026 01:05:41
+
+
+========================================
+ARCHIVO: app.php
+========================================
+<?php
+require_once __DIR__ . '/includes/funciones.php';
+csrf_validar();
+
+function eg_h($v){ return limpiar($v ?? ''); }
+function eg_go($url){ ir($url); }
+function eg_count($sql,$p=[]){ global $conexion; $s=$conexion->prepare($sql);$s->execute($p);return (int)$s->fetchColumn(); }
+function eg_options($sql,$params=[]){global $conexion;$s=$conexion->prepare($sql);$s->execute($params);return $s->fetchAll();}
+function eg_post($k,$d=''){return trim((string)($_POST[$k]??$d));}
+function eg_require_admin(){if(($_SESSION['rol']??'')!=='administrador')throw new Exception('No tienes permiso para realizar esta acciÃ³n.');}
+function eg_require_teacher(){if(($_SESSION['rol']??'')!=='docente')throw new Exception('Esta opciÃ³n es solo para docentes.');}
+function eg_menu($rol,$pagina){
+ $menus=[
+ 'administrador'=>[['dashboard','âŒ‚','Panel principal'],['usuarios','â™™','Usuarios'],['grados','â–¦','Grados'],['secciones','â–¤','Secciones'],['areas','â—ˆ','Ãreas'],['juegos','â™§','Juegos'],['preguntas','âœŽ','Preguntas'],['banco_preguntas','â–£','Banco de preguntas'],['resultados','â–¤','Resultados'],['reportes','â–¥','Reportes']],
+ 'docente'=>[['dashboard','âŒ‚','Panel principal'],['mis_preguntas','âœŽ','Mis preguntas'],['crear_pregunta','ï¼‹','Crear pregunta'],['mis_cuestionarios','â–£','Mis cuestionarios'],['crear_cuestionario','ï¼‹','Crear cuestionario'],['resultados','â–¤','Resultados']],
+ 'estudiante'=>[['dashboard','âŒ‚','Panel principal'],['cuestionarios','â–£','Cuestionarios'],['mis_resultados','â–¤','Mis resultados'],['logros','â˜…','Mis logros']]];
+ echo '<aside class="sidebar"><a class="marca" href="/edu_games/index.php"><span class="marca-icono">âœ¦</span><span><b>EDU GAMES</b><small>APRENDE JUGANDO</small></span></a><div class="menu-titulo">MENÃš PRINCIPAL</div><nav class="menu">';
+ foreach($menus[$rol] as $m){$carpeta = ($rol === 'administrador') ? 'admin' : $rol;
+$u='/edu_games/'.$carpeta.'/'.$m[0].'.php';echo '<a class="'.($pagina===$m[0]?'activo':'').'" href="'.$u.'"><span class="ico">'.$m[1].'</span><span>'.$m[2].'</span></a>';}
+ echo '</nav><div class="sidebar-pie"><div class="avatar-mini">'.eg_h(substr(nombreCompleto(),0,1)).'</div><div><b>'.eg_h(nombreCompleto()).'</b><small>'.ucfirst($rol).'</small></div></div><a class="salir" href="/edu_games/cerrar_sesion.php">â†ª Cerrar sesiÃ³n</a></aside>';
+}
+function eg_begin($titulo,$rol,$pagina){echo '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'.eg_h($titulo).' | EDU GAMES</title><link rel="stylesheet" href="/edu_games/css/estilos.css"><script defer src="/edu_games/js/principal.js"></script></head><body><div class="layout">';eg_menu($rol,$pagina);echo '<main class="main"><div class="contenido"><header class="topbar"><div><div class="eyebrow">PLATAFORMA EDUCATIVA</div><h1>'.eg_h($titulo).'</h1><p>Un espacio para aprender, crear y divertirse</p></div><div class="usuario-chip"><span>â—</span> '.eg_h(nombreCompleto()).'</div></header>';mostrarMensaje();}
+function eg_end(){echo '</div></main></div></body></html>';}
+function eg_field($name,$label,$type='text',$value='',$required=true,$attrs=''){echo '<div class="campo"><label>'.eg_h($label).'</label><input type="'.eg_h($type).'" name="'.eg_h($name).'" value="'.eg_h($value).'" '.($required?'required':'').' '.$attrs.'></div>';}
+function eg_select($name,$label,$rows,$valueKey,$labelFn,$selected=null,$required=true){echo '<div class="campo"><label>'.eg_h($label).'</label><select name="'.eg_h($name).'" '.($required?'required':'').'><option value="">Seleccionar</option>';foreach($rows as $r){$v=$r[$valueKey];echo '<option value="'.(int)$v.'" '.((string)$selected===(string)$v?'selected':'').'>'.eg_h($labelFn($r)).'</option>';}echo '</select></div>';}
+function eg_table($headers,$rows){echo '<div class="tabla-contenedor"><table><thead><tr>';foreach($headers as $h)echo '<th>'.eg_h($h).'</th>';echo '</tr></thead><tbody>';if(!$rows)echo '<tr><td colspan="'.count($headers).'" class="vacio">TodavÃ­a no hay registros.</td></tr>';else foreach($rows as $r){echo '<tr>';foreach($r as $c)echo '<td>'.$c.'</td>';echo '</tr>';}echo '</tbody></table></div>';}
+
+$rol=$_SESSION['rol']??'';$pagina=$pagina??'dashboard';
+$permitidas=['administrador'=>['dashboard','usuarios','grados','secciones','areas','juegos','preguntas','banco_preguntas','resultados','reportes'],'docente'=>['dashboard','mis_preguntas','crear_pregunta','mis_cuestionarios','crear_cuestionario','resultados'],'estudiante'=>['dashboard','cuestionarios','jugar','mis_resultados','logros']];
+verificarSesion();if(!isset($permitidas[$rol])||!in_array($pagina,$permitidas[$rol],true))eg_go('/edu_games/index.php');
+
+if($_SERVER['REQUEST_METHOD']==='POST'){
+ try{
+  // Usuarios: alta, ediciÃ³n y estado.
+  if(isset($_POST['guardar_usuario'])){eg_require_admin();$id=(int)($_POST['id_usuario']??0);$dni=eg_post('dni');if($dni!==''&&!preg_match('/^\d{8}$/',$dni))throw new Exception('El DNI debe tener 8 dÃ­gitos.');$correo=eg_post('correo')?:null;$grado=eg_post('id_grado')!==''?(int)eg_post('id_grado'):null;$sec=eg_post('id_seccion')!==''?(int)eg_post('id_seccion'):null;$data=[eg_post('nombres'),eg_post('apellidos'),$dni?:null,eg_post('usuario'),$correo,eg_post('rol'),$grado,$sec,eg_post('estado','Activo')];if(!$data[0]||!$data[1]||!$data[3])throw new Exception('Completa nombres, apellidos y usuario.');if($id){$sql='UPDATE usuarios SET nombres=?,apellidos=?,dni=?,usuario=?,correo=?,rol=?,id_grado=?,id_seccion=?,estado=? WHERE id_usuario=? AND rol<>\'administrador\'';$data[]=$id;$s=$conexion->prepare($sql);$s->execute($data);}else{$pass=eg_post('password');if(strlen($pass)<6)throw new Exception('La contraseÃ±a debe tener al menos 6 caracteres.');$s=$conexion->prepare('INSERT INTO usuarios(nombres,apellidos,dni,usuario,correo,password,rol,id_grado,id_seccion,estado) VALUES(?,?,?,?,?,?,?,?,?,?)');$s->execute([$data[0],$data[1],$data[2],$data[3],$data[4],password_hash($pass,PASSWORD_DEFAULT),$data[5],$data[6],$data[7],$data[8]]);}mensaje('ok','Usuario guardado correctamente.');eg_go('/edu_games/admin/usuarios.php');}
+  if(isset($_POST['cambiar_estado'])){eg_require_admin();$s=$conexion->prepare("UPDATE usuarios SET estado=? WHERE id_usuario=? AND rol IN ('docente','estudiante')");$s->execute([eg_post('estado'),(int)$_POST['id_usuario']]);mensaje('ok','Estado actualizado.');eg_go('/edu_games/admin/usuarios.php');}
+  if(isset($_POST['eliminar_usuario'])){eg_require_admin();$s=$conexion->prepare("DELETE FROM usuarios WHERE id_usuario=? AND rol IN ('docente','estudiante')");$s->execute([(int)$_POST['id_usuario']]);mensaje('ok','Usuario eliminado si no tenÃ­a registros relacionados.');eg_go('/edu_games/admin/usuarios.php');}
+  // CatÃ¡logos.
+  if(isset($_POST['guardar_area'])){eg_require_admin();$s=$conexion->prepare('INSERT INTO areas(nombre,descripcion) VALUES(?,?)');$s->execute([eg_post('nombre'),eg_post('descripcion')]);mensaje('ok','Ãrea registrada.');eg_go('/edu_games/admin/areas.php');}
+  if(isset($_POST['guardar_grado'])){eg_require_admin();$s=$conexion->prepare('INSERT INTO grados(nivel,numero,nombre) VALUES(?,?,?)');$s->execute([eg_post('nivel'),(int)eg_post('numero'),eg_post('nombre')]);mensaje('ok','Grado registrado.');eg_go('/edu_games/admin/grados.php');}
+  if(isset($_POST['guardar_seccion'])){eg_require_admin();$s=$conexion->prepare('INSERT INTO secciones(id_grado,nombre) VALUES(?,?)');$s->execute([(int)eg_post('id_grado'),strtoupper(eg_post('nombre'))]);mensaje('ok','SecciÃ³n registrada.');eg_go('/edu_games/admin/secciones.php');}
+  if(isset($_POST['guardar_juego'])){eg_require_admin();$s=$conexion->prepare('INSERT INTO juegos(id_area,nombre,descripcion,instrucciones) VALUES(?,?,?,?)');$s->execute([(int)eg_post('id_area'),eg_post('nombre'),eg_post('descripcion'),eg_post('instrucciones')]);mensaje('ok','Juego registrado.');eg_go('/edu_games/admin/juegos.php');}
+  if(isset($_POST['estado_catalogo'])){eg_require_admin();$map=['areas'=>['id_area','areas'],'juegos'=>['id_juego','juegos'],'preguntas'=>['id_pregunta','preguntas']];$t=eg_post('tabla');if(!isset($map[$t]))throw new Exception('CatÃ¡logo no permitido.');$s=$conexion->prepare("UPDATE `$t` SET estado=? WHERE `{$map[$t][0]}`=?");$s->execute([eg_post('estado'),(int)$_POST['id']]);mensaje('ok','Estado actualizado.');eg_go('/edu_games/admin/'.$map[$t][1].'.php');}
+  // Preguntas de docente y del sistema (administrador).
+  if(isset($_POST['guardar_pregunta'])){$esAdmin=$rol==='administrador';if(!$esAdmin)eg_require_teacher();$id=(int)($_POST['id_pregunta']??0);$origen=$esAdmin?'SISTEMA':'DOCENTE';$doc=$esAdmin?null:(int)$_SESSION['id_usuario'];$grado=eg_post('id_grado')!==''?(int)eg_post('id_grado'):null;$area=(int)eg_post('id_area');$enun=eg_post('enunciado');$ops=$_POST['opcion']??[];$correcta=(int)($_POST['correcta']??-1);$limpios=array_values(array_filter(array_map('trim',$ops),fn($x)=>$x!==''));if(!$enun||count($limpios)<2||!isset($limpios[$correcta]))throw new Exception('Escribe la pregunta, al menos dos opciones y marca la respuesta correcta.');$conexion->beginTransaction();if($id){$s=$conexion->prepare('UPDATE preguntas SET id_area=?,id_grado=?,enunciado=?,explicacion=?,dificultad=? WHERE id_pregunta=? AND '.($esAdmin?'origen=\'SISTEMA\'':'id_docente=?'));$args=[$area,$grado,$enun,eg_post('explicacion'),eg_post('dificultad'),$id];if(!$esAdmin)$args[]=$doc;$s->execute($args);$conexion->prepare('DELETE FROM opciones WHERE id_pregunta=?')->execute([$id]);}else{$s=$conexion->prepare('INSERT INTO preguntas(id_area,id_grado,id_docente,origen,enunciado,explicacion,dificultad,estado) VALUES(?,?,?,?,?,?,?,\'Activo\')');$s->execute([$area,$grado,$doc,$origen,$enun,eg_post('explicacion'),eg_post('dificultad')]);$id=(int)$conexion->lastInsertId();}$s=$conexion->prepare('INSERT INTO opciones(id_pregunta,texto_opcion,es_correcta) VALUES(?,?,?)');foreach($limpios as $i=>$op)$s->execute([$id,$op,$i===$correcta?1:0]);$conexion->commit();mensaje('ok','Pregunta guardada correctamente.');eg_go($esAdmin?'/edu_games/admin/preguntas.php':'/edu_games/docente/mis_preguntas.php');}
+  if(isset($_POST['eliminar_pregunta'])){if($rol==='administrador')eg_require_admin();else eg_require_teacher();$id=(int)$_POST['id_pregunta'];$sql='UPDATE preguntas SET estado=\'Inactivo\' WHERE id_pregunta=?'.($rol==='docente'?' AND id_docente=?':'');$s=$conexion->prepare($sql);$s->execute($rol==='docente'?[$id,(int)$_SESSION['id_usuario']]:[$id]);mensaje('ok','Pregunta desactivada.');eg_go($rol==='administrador'?'/edu_games/admin/preguntas.php':'/edu_games/docente/mis_preguntas.php');}
+  // Cuestionarios.
+  if(isset($_POST['guardar_cuestionario'])){eg_require_teacher();$cantidad=max(1,min(100,(int)eg_post('cantidad_preguntas','15')));$seccion=eg_post('id_seccion')!==''?(int)eg_post('id_seccion'):null;$s=$conexion->prepare('INSERT INTO cuestionarios(id_docente,id_area,id_grado,id_seccion,titulo,modalidad,cantidad_preguntas,dificultad,tiempo_minutos,estado) VALUES(?,?,?,?,?,?,?,?,?,\'Activo\')');$s->execute([(int)$_SESSION['id_usuario'],(int)eg_post('id_area'),(int)eg_post('id_grado'),$seccion,eg_post('titulo'),eg_post('modalidad','MIXTO'),$cantidad,eg_post('dificultad','Todas'),max(1,min(180,(int)eg_post('tiempo_minutos','15')))]);mensaje('ok','Cuestionario creado.');eg_go('/edu_games/docente/mis_cuestionarios.php');}
+  if(isset($_POST['estado_cuestionario'])){eg_require_teacher();$s=$conexion->prepare('UPDATE cuestionarios SET estado=? WHERE id_cuestionario=? AND id_docente=?');$s->execute([eg_post('estado'),(int)$_POST['id_cuestionario'],(int)$_SESSION['id_usuario']]);mensaje('ok','Estado del cuestionario actualizado.');eg_go('/edu_games/docente/mis_cuestionarios.php');}
+  // Partida y respuestas.
+  if(isset($_POST['iniciar_partida'])){if($rol!=='estudiante')throw new Exception('Solo los estudiantes pueden iniciar partidas.');$id=(int)$_POST['id_cuestionario'];$s=$conexion->prepare("SELECT c.* FROM cuestionarios c JOIN usuarios u ON u.id_usuario=? WHERE c.id_cuestionario=? AND c.estado='Activo' AND u.estado='Activo' AND (u.id_grado IS NULL OR u.id_grado=c.id_grado) AND (c.id_seccion IS NULL OR u.id_seccion=c.id_seccion)");$s->execute([(int)$_SESSION['id_usuario'],$id]);$c=$s->fetch();if(!$c)throw new Exception('Este cuestionario no estÃ¡ disponible para tu grado o secciÃ³n.');$sql="SELECT p.id_pregunta FROM preguntas p WHERE p.estado='Activo' AND p.id_area=? AND (p.id_grado=? OR p.id_grado IS NULL)";$params=[(int)$c['id_area'],(int)$c['id_grado']];if($c['dificultad']!=='Todas'){$sql.=' AND p.dificultad=?';$params[]=$c['dificultad'];}if($c['modalidad']==='DOCENTE'){$sql.=" AND p.origen='DOCENTE' AND p.id_docente=?";$params[]=(int)$c['id_docente'];}elseif($c['modalidad']==='SISTEMA'){$sql.=" AND p.origen='SISTEMA'";}else{$sql.=" AND (p.origen='SISTEMA' OR (p.origen='DOCENTE' AND p.id_docente=?))";$params[]=(int)$c['id_docente'];}$sql.=' ORDER BY RAND() LIMIT '.(int)$c['cantidad_preguntas'];$s=$conexion->prepare($sql);$s->execute($params);$ids=$s->fetchAll(PDO::FETCH_COLUMN);if(!$ids)throw new Exception('AÃºn no hay preguntas disponibles para este cuestionario.');$conexion->beginTransaction();$s=$conexion->prepare("INSERT INTO partidas(id_cuestionario,id_estudiante,total_preguntas) VALUES(?,?,?)");$s->execute([$id,(int)$_SESSION['id_usuario'],count($ids)]);$partida=(int)$conexion->lastInsertId();$ins=$conexion->prepare('INSERT INTO partida_preguntas(id_partida,id_pregunta,orden) VALUES(?,?,?)');foreach($ids as $i=>$pid)$ins->execute([$partida,(int)$pid,$i+1]);$conexion->commit();eg_go('/edu_games/estudiante/jugar.php?id='.$partida);}
+  if(isset($_POST['responder'])){$idp=(int)$_POST['id_partida'];$pp=(int)$_POST['id_partida_pregunta'];$op=(int)eg_post('id_opcion');$s=$conexion->prepare("SELECT o.es_correcta FROM partida_preguntas pp JOIN partidas pa ON pa.id_partida=pp.id_partida JOIN opciones o ON o.id_opcion=? AND o.id_pregunta=pp.id_pregunta WHERE pp.id_partida_pregunta=? AND pp.id_partida=? AND pa.id_estudiante=? AND pa.estado='En curso' AND NOT EXISTS(SELECT 1 FROM respuestas_estudiantes re WHERE re.id_partida_pregunta=pp.id_partida_pregunta)");$s->execute([$op,$pp,$idp,(int)$_SESSION['id_usuario']]);$ok=$s->fetchColumn();if($ok===false)throw new Exception('La respuesta no es vÃ¡lida o ya fue enviada.');$s=$conexion->prepare('INSERT INTO respuestas_estudiantes(id_partida_pregunta,id_opcion,es_correcta) VALUES(?,?,?)');$s->execute([$pp,$op,(int)$ok]);eg_go('/edu_games/estudiante/jugar.php?id='.$idp);}
+ }catch(Throwable $e){if($conexion->inTransaction())$conexion->rollBack();mensaje('error',$e->getMessage());$fallback='/edu_games/'.($rol==='administrador'?'admin':$rol).'/'.($pagina==='dashboard'?'dashboard':$pagina).'.php';eg_go($_SERVER['HTTP_REFERER']??$fallback);}
+}
+
+$titulos=['dashboard'=>'Panel principal','usuarios'=>'AdministraciÃ³n de usuarios','grados'=>'Grados','secciones'=>'Secciones','areas'=>'Ãreas','juegos'=>'Juegos','preguntas'=>'Preguntas del sistema','banco_preguntas'=>'Banco de preguntas','reportes'=>'Reportes','resultados'=>'Resultados','mis_preguntas'=>'Mis preguntas','crear_pregunta'=>'Crear pregunta','mis_cuestionarios'=>'Mis cuestionarios','crear_cuestionario'=>'Crear cuestionario','cuestionarios'=>'Cuestionarios disponibles','jugar'=>'Partida en curso','mis_resultados'=>'Mis resultados','logros'=>'Mis logros'];eg_begin($titulos[$pagina]??'EDU GAMES',$rol,$pagina);
+
+if($pagina==='dashboard'){
+ if($rol==='administrador')$stats=[['Usuarios',eg_count('SELECT COUNT(*) FROM usuarios')],['Docentes',eg_count("SELECT COUNT(*) FROM usuarios WHERE rol='docente'")],['Estudiantes',eg_count("SELECT COUNT(*) FROM usuarios WHERE rol='estudiante'")],['Pendientes',eg_count("SELECT COUNT(*) FROM usuarios WHERE rol='docente' AND estado='Inactivo'")],['Preguntas',eg_count('SELECT COUNT(*) FROM preguntas')],['Juegos',eg_count('SELECT COUNT(*) FROM juegos')]];
+ elseif($rol==='docente')$stats=[['Mis preguntas',eg_count('SELECT COUNT(*) FROM preguntas WHERE id_docente=?',[$_SESSION['id_usuario']])],['Cuestionarios',eg_count('SELECT COUNT(*) FROM cuestionarios WHERE id_docente=?',[$_SESSION['id_usuario']])],['Partidas de mis cuestionarios',eg_count('SELECT COUNT(*) FROM partidas p JOIN cuestionarios c ON c.id_cuestionario=p.id_cuestionario WHERE c.id_docente=?',[$_SESSION['id_usuario']])]];
+ else $stats=[['Cuestionarios',eg_count('SELECT COUNT(*) FROM cuestionarios WHERE estado=\'Activo\'')],['Mis partidas',eg_count('SELECT COUNT(*) FROM partidas WHERE id_estudiante=?',[$_SESSION['id_usuario']])],['Finalizadas',eg_count("SELECT COUNT(*) FROM partidas WHERE id_estudiante=? AND estado='Finalizada'",[$_SESSION['id_usuario']])]];
+ echo '<section class="tarjetas">';foreach($stats as $i=>$x)echo '<article class="tarjeta"><div class="tarjeta-icono">'.['âœ¦','â™™','â–£','â˜…','âœŽ','â™§'][$i%6].'</div><div class="nombre">'.eg_h($x[0]).'</div><div class="numero">'.(int)$x[1].'</div></article>';echo '</section><section class="panel bienvenida"><span class="etiqueta">BIENVENIDO</span><h2>Â¡Hola, '.eg_h(explode(' ',nombreCompleto())[0]).'!</h2><p>Explora las herramientas de EDU GAMES y continÃºa aprendiendo de una manera divertida.</p></section>';
+}
+
+if($pagina==='usuarios'){
+ $edit=null;if(isset($_GET['editar'])){$s=$conexion->prepare("SELECT * FROM usuarios WHERE id_usuario=? AND rol<>'administrador'");$s->execute([(int)$_GET['editar']]);$edit=$s->fetch();}
+ $grados=eg_options('SELECT * FROM grados ORDER BY nivel,numero');$secciones=eg_options('SELECT * FROM secciones ORDER BY id_grado,nombre');
+ echo '<section class="panel"><div class="panel-cabecera"><div><span class="etiqueta">GESTIÃ“N</span><h2>'.($edit?'Editar usuario':'Registrar usuario').'</h2></div></div><form method="post">'.csrf_campo().'<input type="hidden" name="id_usuario" value="'.(int)($edit['id_usuario']??0).'"><div class="form-grid">';
+ eg_field('nombres','Nombres','text',$edit['nombres']??'');eg_field('apellidos','Apellidos','text',$edit['apellidos']??'');eg_field('dni','DNI','text',$edit['dni']??'',false,'maxlength="8" pattern="[0-9]{8}"');eg_field('usuario','Usuario','text',$edit['usuario']??'');eg_field('correo','Correo','email',$edit['correo']??'',false);if(!$edit)eg_field('password','ContraseÃ±a','password','',true,'minlength="6"');
+ echo '<div class="campo"><label>Rol</label><select name="rol"><option value="docente" '.(($edit['rol']??'')==='docente'?'selected':'').'>Docente</option><option value="estudiante" '.(($edit['rol']??'')==='estudiante'?'selected':'').'>Estudiante</option></select></div>';
+ eg_select('id_grado','Grado',$grados,'id_grado',fn($r)=>$r['nivel'].' '.$r['numero'].'Â°',$edit['id_grado']??null,false);eg_select('id_seccion','SecciÃ³n',$secciones,'id_seccion',fn($r)=>$r['nombre'],$edit['id_seccion']??null,false);
+ echo '<div class="campo"><label>Estado</label><select name="estado"><option>Activo</option><option '.(($edit['estado']??'')==='Inactivo'?'selected':'').'>Inactivo</option></select></div></div><button class="btn">'.($edit?'Actualizar':'Registrar usuario').'</button>'.($edit?' <a class="btn btn-secundario" href="usuarios.php">Cancelar</a>':'').'<input type="hidden" name="guardar_usuario" value="1"></form></section>';
+ $rows=[];foreach(eg_options('SELECT u.*,g.nivel,g.numero,s.nombre AS seccion FROM usuarios u LEFT JOIN grados g ON g.id_grado=u.id_grado LEFT JOIN secciones s ON s.id_seccion=u.id_seccion ORDER BY u.fecha_registro DESC') as $u){$actions='';if($u['rol']!=='administrador'){$actions='<a class="accion" href="usuarios.php?editar='.(int)$u['id_usuario'].'">Editar</a><form class="inline" method="post">'.csrf_campo().'<input type="hidden" name="id_usuario" value="'.(int)$u['id_usuario'].'"><input type="hidden" name="estado" value="'.($u['estado']==='Activo'?'Inactivo':'Activo').'"><button class="accion" name="cambiar_estado">'.($u['estado']==='Activo'?'Desactivar':'Activar').'</button></form><form class="inline" method="post" onsubmit="return confirm(\'Â¿Eliminar este usuario?\')">'.csrf_campo().'<input type="hidden" name="id_usuario" value="'.(int)$u['id_usuario'].'"><button class="accion peligro" name="eliminar_usuario">Eliminar</button></form>';}$rows[]=[eg_h($u['nombres'].' '.$u['apellidos']),eg_h($u['dni']),eg_h($u['usuario']),eg_h($u['rol']),eg_h(trim(($u['nivel']??'').' '.($u['numero']??'').'Â° '.($u['seccion']??''))),'<span class="estado '.($u['estado']==='Activo'?'verde':'gris').'">'.eg_h($u['estado']).'</span>',$actions];}echo '<section class="panel"><h2>Usuarios registrados</h2>';eg_table(['Nombre','DNI','Usuario','Rol','Grado / secciÃ³n','Estado','Acciones'],$rows);echo '</section>';
+}
+
+if(in_array($pagina,['grados','secciones','areas','juegos'],true)){
+ echo '<section class="panel"><h2>Registrar '.eg_h($pagina).'</h2><form method="post">'.csrf_campo().'<div class="form-grid">';
+ if($pagina==='grados'){echo '<div class="campo"><label>Nivel</label><select name="nivel"><option>Primaria</option><option>Secundaria</option></select></div><div class="campo"><label>NÃºmero</label><select name="numero">';for($i=1;$i<=6;$i++)echo '<option value="'.$i.'">'.$i.'Â°</option>';echo '</select></div>';eg_field('nombre','Nombre visible');echo '<input type="hidden" name="guardar_grado" value="1">';}
+ if($pagina==='secciones'){eg_select('id_grado','Grado',eg_options('SELECT * FROM grados ORDER BY nivel,numero'),'id_grado',fn($r)=>$r['nivel'].' '.$r['numero'].'Â°');eg_field('nombre','SecciÃ³n (A, B, C...)','text','A');echo '<input type="hidden" name="guardar_seccion" value="1">';}
+ if($pagina==='areas'){eg_field('nombre','Nombre del Ã¡rea');eg_field('descripcion','DescripciÃ³n','text','',false);echo '<input type="hidden" name="guardar_area" value="1">';}
+ if($pagina==='juegos'){eg_select('id_area','Ãrea',eg_options("SELECT * FROM areas WHERE estado='Activo'"),'id_area',fn($r)=>$r['nombre']);eg_field('nombre','Nombre del juego');eg_field('descripcion','DescripciÃ³n','text','',false);eg_field('instrucciones','Instrucciones','text','',false);echo '<input type="hidden" name="guardar_juego" value="1">';}
+ echo '</div><button class="btn">Guardar</button></form></section>';
+ $map=['grados'=>['SELECT * FROM grados ORDER BY nivel,numero',['ID','Nivel','NÃºmero','Nombre'],fn($r)=>[(int)$r['id_grado'],eg_h($r['nivel']),eg_h($r['numero'].'Â°'),eg_h($r['nombre'])]],'secciones'=>['SELECT s.*,g.nivel,g.numero FROM secciones s JOIN grados g ON g.id_grado=s.id_grado ORDER BY g.nivel,g.numero,s.nombre',['ID','Grado','SecciÃ³n'],fn($r)=>[(int)$r['id_seccion'],eg_h($r['nivel'].' '.$r['numero'].'Â°'),eg_h($r['nombre'])]],'areas'=>['SELECT * FROM areas ORDER BY nombre',['ID','Ãrea','DescripciÃ³n','Estado'],fn($r)=>[(int)$r['id_area'],eg_h($r['nombre']),eg_h($r['descripcion']),eg_h($r['estado'])]],'juegos'=>['SELECT j.*,a.nombre AS area FROM juegos j LEFT JOIN areas a ON a.id_area=j.id_area ORDER BY j.nombre',['ID','Juego','Ãrea','Estado'],fn($r)=>[(int)$r['id_juego'],eg_h($r['nombre']),eg_h($r['area']),eg_h($r['estado'])]]];[$sql,$heads,$fn]=$map[$pagina];$rows=array_map($fn,eg_options($sql));echo '<section class="panel"><h2>Registros existentes</h2>';eg_table($heads,$rows);echo '</section>';
+}
+
+if(in_array($pagina,['preguntas','banco_preguntas','mis_preguntas','crear_pregunta'],true)){
+ $where='';$params=[];if($pagina==='mis_preguntas'||$pagina==='crear_pregunta'){$where=' WHERE p.id_docente=?';$params[]=(int)$_SESSION['id_usuario'];}elseif($pagina==='preguntas')$where=" WHERE p.origen='SISTEMA'";
+ $rows=[];foreach(eg_options('SELECT p.*,a.nombre AS area,u.nombres,u.apellidos FROM preguntas p LEFT JOIN areas a ON a.id_area=p.id_area LEFT JOIN usuarios u ON u.id_usuario=p.id_docente'.$where.' ORDER BY p.fecha_creacion DESC',$params) as $p){$actions='';if($rol==='administrador'||($rol==='docente'&&(int)$p['id_docente']===(int)$_SESSION['id_usuario']))$actions='<form method="post" class="inline">'.csrf_campo().'<input type="hidden" name="id_pregunta" value="'.(int)$p['id_pregunta'].'"><button class="accion peligro" name="eliminar_pregunta">Desactivar</button></form>';$rows[]=[eg_h($p['enunciado']),eg_h($p['area']),eg_h($p['origen']),eg_h(trim(($p['nombres']??'').' '.($p['apellidos']??''))),eg_h($p['dificultad']),eg_h($p['estado']),$actions];}
+ echo '<section class="panel"><div class="panel-cabecera"><h2>'.($pagina==='mis_preguntas'?'Mis preguntas':'Banco de preguntas').'</h2><a class="btn" href="'.($rol==='administrador'?'/edu_games/admin/preguntas.php?crear=1':'/edu_games/docente/crear_pregunta.php').'">ï¼‹ Crear pregunta</a></div>';eg_table(['Enunciado','Ãrea','Origen','Docente','Dificultad','Estado','Acciones'],$rows);echo '</section>';
+ if($pagina==='preguntas'&&isset($_GET['crear'])||$pagina==='crear_pregunta'){
+  $areas=eg_options("SELECT * FROM areas WHERE estado='Activo'");$grados=eg_options('SELECT * FROM grados ORDER BY nivel,numero');echo '<section class="panel"><h2>Nueva pregunta '.($rol==='administrador'?'del sistema':'').'</h2><form method="post">'.csrf_campo().'<div class="form-grid">';eg_select('id_area','Ãrea',$areas,'id_area',fn($r)=>$r['nombre']);eg_select('id_grado','Grado (opcional)',$grados,'id_grado',fn($r)=>$r['nivel'].' '.$r['numero'].'Â°',null,false);echo '<div class="campo"><label>Dificultad</label><select name="dificultad"><option>Facil</option><option>Intermedio</option><option>Dificil</option></select></div></div><div class="campo"><label>Enunciado</label><textarea name="enunciado" required></textarea></div><div class="campo"><label>ExplicaciÃ³n (opcional)</label><textarea name="explicacion"></textarea></div><div class="form-grid">';for($i=0;$i<4;$i++)eg_field('opcion[]','OpciÃ³n '.($i+1));echo '</div><div class="campo"><label>Respuesta correcta</label><select name="correcta"><option value="0">OpciÃ³n 1</option><option value="1">OpciÃ³n 2</option><option value="2">OpciÃ³n 3</option><option value="3">OpciÃ³n 4</option></select></div><input type="hidden" name="guardar_pregunta" value="1"><button class="btn">Guardar pregunta</button></form></section>';
+ }
+}
+
+if(in_array($pagina,['crear_cuestionario','mis_cuestionarios'],true)){
+ if($pagina==='crear_cuestionario'){$areas=eg_options("SELECT * FROM areas WHERE estado='Activo'");$grados=eg_options('SELECT * FROM grados ORDER BY nivel,numero');$secs=eg_options('SELECT s.*,g.nivel,g.numero FROM secciones s JOIN grados g ON g.id_grado=s.id_grado ORDER BY g.nivel,g.numero,s.nombre');echo '<section class="panel"><h2>Configurar cuestionario</h2><form method="post">'.csrf_campo().'<div class="form-grid">';eg_field('titulo','TÃ­tulo del cuestionario');eg_select('id_area','Ãrea',$areas,'id_area',fn($r)=>$r['nombre']);eg_select('id_grado','Grado',$grados,'id_grado',fn($r)=>$r['nivel'].' '.$r['numero'].'Â°');eg_select('id_seccion','SecciÃ³n (opcional)',$secs,'id_seccion',fn($r)=>$r['nivel'].' '.$r['numero'].'Â° - '.$r['nombre'],null,false);echo '<div class="campo"><label>Modalidad</label><select name="modalidad"><option value="MIXTO">Mixto (sistema + docente)</option><option value="DOCENTE">Solo mis preguntas</option><option value="SISTEMA">Solo preguntas predeterminadas</option></select></div><div class="campo"><label>Cantidad de preguntas</label><input type="number" name="cantidad_preguntas" min="1" max="100" value="15" required></div><div class="campo"><label>Dificultad</label><select name="dificultad"><option>Todas</option><option>Facil</option><option>Intermedio</option><option>Dificil</option></select></div><div class="campo"><label>Tiempo (minutos)</label><input type="number" name="tiempo_minutos" min="1" max="180" value="15" required></div></div><input type="hidden" name="guardar_cuestionario" value="1"><button class="btn">Crear cuestionario</button></form></section>';}else{$rows=[];foreach(eg_options('SELECT c.*,a.nombre AS area,g.nivel,g.numero FROM cuestionarios c LEFT JOIN areas a ON a.id_area=c.id_area LEFT JOIN grados g ON g.id_grado=c.id_grado WHERE c.id_docente=? ORDER BY c.fecha_creacion DESC',[$_SESSION['id_usuario']]) as $c){$rows[]=[eg_h($c['titulo']),eg_h($c['area']),eg_h($c['nivel'].' '.$c['numero'].'Â°'),eg_h($c['modalidad']), (int)$c['cantidad_preguntas'],eg_h($c['dificultad']),eg_h($c['estado']),'<form class="inline" method="post">'.csrf_campo().'<input type="hidden" name="id_cuestionario" value="'.(int)$c['id_cuestionario'].'"><input type="hidden" name="estado" value="'.($c['estado']==='Activo'?'Inactivo':'Activo').'"><button class="accion" name="estado_cuestionario">'.($c['estado']==='Activo'?'Desactivar':'Activar').'</button></form>'];}echo '<section class="panel"><div class="panel-cabecera"><h2>Mis cuestionarios</h2><a class="btn" href="crear_cuestionario.php">ï¼‹ Nuevo cuestionario</a></div>';eg_table(['TÃ­tulo','Ãrea','Grado','Modalidad','Preguntas','Dificultad','Estado','AcciÃ³n'],$rows);echo '</section>';}}
+
+if($pagina==='cuestionarios'){$rows=[];foreach(eg_options("SELECT c.*,a.nombre AS area,g.nivel,g.numero FROM cuestionarios c JOIN grados g ON g.id_grado=c.id_grado JOIN areas a ON a.id_area=c.id_area JOIN usuarios u ON u.id_usuario=? WHERE c.estado='Activo' AND u.estado='Activo' AND (u.id_grado IS NULL OR u.id_grado=c.id_grado) AND (c.id_seccion IS NULL OR u.id_seccion=c.id_seccion) ORDER BY c.fecha_creacion DESC",[$_SESSION['id_usuario']]) as $c){$rows[]=[eg_h($c['titulo']),eg_h($c['area']),eg_h($c['nivel'].' '.$c['numero'].'Â°'),eg_h($c['modalidad']), (int)$c['cantidad_preguntas'].' preguntas','<form method="post">'.csrf_campo().'<input type="hidden" name="id_cuestionario" value="'.(int)$c['id_cuestionario'].'"><button class="btn" name="iniciar_partida">Jugar ahora</button></form>'];}echo '<section class="panel"><h2>Elige un cuestionario</h2>';eg_table(['Cuestionario','Ãrea','Grado','Modalidad','Cantidad','Jugar'],$rows);echo '</section>';}
+
+if($pagina==='jugar'){$id=(int)($_GET['id']??0);$s=$conexion->prepare('SELECT * FROM partidas WHERE id_partida=? AND id_estudiante=?');$s->execute([$id,$_SESSION['id_usuario']]);$part=$s->fetch();if(!$part)echo '<section class="panel">No se encontrÃ³ esta partida.</section>';elseif($part['estado']!=='En curso')echo '<section class="panel">Esta partida ya terminÃ³.</section>';else{$s=$conexion->prepare('SELECT pp.id_partida_pregunta,pp.orden,pp.id_pregunta,p.enunciado,p.explicacion FROM partida_preguntas pp JOIN preguntas p ON p.id_pregunta=pp.id_pregunta WHERE pp.id_partida=? AND NOT EXISTS(SELECT 1 FROM respuestas_estudiantes r WHERE r.id_partida_pregunta=pp.id_partida_pregunta) ORDER BY pp.orden LIMIT 1');$s->execute([$id]);$p=$s->fetch();if(!$p){$ac=eg_count('SELECT COUNT(*) FROM respuestas_estudiantes r JOIN partida_preguntas pp ON pp.id_partida_pregunta=r.id_partida_pregunta WHERE pp.id_partida=? AND r.es_correcta=1',[$id]);$total=(int)$part['total_preguntas'];$er=$total-$ac;$score=$total?round($ac/$total*20,2):0;$s=$conexion->prepare("UPDATE partidas SET aciertos=?,errores=?,puntaje=?,estado='Finalizada',fecha_fin=NOW() WHERE id_partida=? AND estado='En curso'");$s->execute([$ac,$er,$score,$id]);echo '<section class="panel resultado-final"><span class="etiqueta">PARTIDA COMPLETADA</span><h2>Â¡Buen trabajo!</h2><div class="numero">'.number_format($score,2).'/20</div><p>'.$ac.' respuestas correctas de '.$total.'.</p><a class="btn" href="mis_resultados.php">Ver mis resultados</a></section>';}else{$ops=eg_options('SELECT id_opcion,texto_opcion FROM opciones WHERE id_pregunta=? ORDER BY RAND()',[$p['id_pregunta']]);echo '<section class="panel juego-panel"><div class="progreso"><span>Pregunta '.(int)$p['orden'].' de '.(int)$part['total_preguntas'].'</span><span>'.(int)round(($p['orden']-1)/max(1,$part['total_preguntas'])*100).'%</span></div><div class="barra-progreso"><span style="width:'.(int)round(($p['orden']-1)/max(1,$part['total_preguntas'])*100).'%"></span></div><h2>'.eg_h($p['enunciado']).'</h2><form method="post">'.csrf_campo().'<input type="hidden" name="id_partida" value="'.$id.'"><input type="hidden" name="id_partida_pregunta" value="'.(int)$p['id_partida_pregunta'].'">';foreach($ops as $i=>$o)echo '<label class="opcion"><input type="radio" name="id_opcion" value="'.(int)$o['id_opcion'].'" required><span>'.chr(65+$i).'</span>'.eg_h($o['texto_opcion']).'</label>';echo '<button class="btn">Enviar respuesta</button><input type="hidden" name="responder" value="1"></form></section>';}}}
+
+if(in_array($pagina,['mis_resultados','resultados','reportes'],true)){$sql='SELECT pa.*,c.titulo,u.nombres,u.apellidos FROM partidas pa JOIN cuestionarios c ON c.id_cuestionario=pa.id_cuestionario JOIN usuarios u ON u.id_usuario=pa.id_estudiante';$params=[];if($pagina==='mis_resultados'){$sql.=' WHERE pa.id_estudiante=?';$params[]=(int)$_SESSION['id_usuario'];}elseif($rol==='docente'){$sql.=' WHERE c.id_docente=?';$params[]=(int)$_SESSION['id_usuario'];}$sql.=' ORDER BY pa.fecha_inicio DESC';$rows=[];foreach(eg_options($sql,$params) as $r)$rows[]=[eg_h($r['titulo']),eg_h(trim($r['nombres'].' '.$r['apellidos'])),eg_h($r['fecha_inicio']),(int)$r['aciertos'],(int)$r['errores'],eg_h($r['puntaje']).'/20',eg_h($r['estado'])];echo '<section class="panel"><h2>'.($pagina==='reportes'?'Reporte general':'Resultados de cuestionarios').'</h2>';eg_table(['Cuestionario','Estudiante','Fecha','Aciertos','Errores','Puntaje','Estado'],$rows);echo '</section>';}
+
+if($pagina==='logros'){$rows=[];foreach(eg_options('SELECT l.nombre,l.descripcion,l.puntos,el.fecha_obtencion FROM estudiantes_logros el JOIN logros l ON l.id_logro=el.id_logro WHERE el.id_estudiante=? ORDER BY el.fecha_obtencion DESC',[$_SESSION['id_usuario']]) as $l)$rows[]=[eg_h($l['nombre']),eg_h($l['descripcion']), (int)$l['puntos'],eg_h($l['fecha_obtencion'])];echo '<section class="panel"><h2>Mis logros</h2>';eg_table(['Logro','DescripciÃ³n','Puntos','Fecha'],$rows);echo '</section>';}
+
+eg_end();
+
+
+========================================
+ARCHIVO: config\conexion.php
+========================================
+<?php
+$host = "localhost";
+$usuario = "root";
+$password = "";
+$base_datos = "edu_games";
+
+try {
+    $conexion = new PDO(
+        "mysql:host=$host;dbname=$base_datos;charset=utf8mb4",
+        $usuario,
+        $password,
+        [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES => false
+        ]
+    );
+} catch (PDOException $e) {
+    die("No se pudo conectar con edu_games. Verifica que Apache y MySQL estÃ©n activos y que exista la base de datos. Detalle: " . htmlspecialchars($e->getMessage()));
+}
+
+========================================
+ARCHIVO: includes\funciones.php
+========================================
+<?php
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+require_once __DIR__ . "/../config/conexion.php";
+
+if (!function_exists("limpiar")) {
+    function limpiar($dato) {
+        return htmlspecialchars((string)$dato, ENT_QUOTES, "UTF-8");
+    }
+}
+if (!function_exists("csrf_token")) {
+    function csrf_token() {
+        if (empty($_SESSION["csrf"])) {
+            $_SESSION["csrf"] = bin2hex(random_bytes(32));
+        }
+        return $_SESSION["csrf"];
+    }
+}
+if (!function_exists("csrf_campo")) {
+    function csrf_campo() {
+        return '<input type="hidden" name="csrf" value="' . limpiar(csrf_token()) . '">';
+    }
+}
+if (!function_exists("csrf_validar")) {
+    function csrf_validar() {
+        if ($_SERVER["REQUEST_METHOD"] === "POST") {
+            if (!isset($_POST["csrf"]) || !hash_equals($_SESSION["csrf"] ?? "", $_POST["csrf"])) {
+                http_response_code(403);
+                exit("Formulario vencido. Regresa e intÃ©ntalo nuevamente.");
+            }
+        }
+    }
+}
+if (!function_exists("verificarSesion")) {
+    function verificarSesion() {
+        if (empty($_SESSION["id_usuario"])) {
+            header("Location: /edu_games/login.php");
+            exit;
+        }
+    }
+}
+if (!function_exists("verificarRol")) {
+    function verificarRol($rol) {
+        verificarSesion();
+        if ($_SESSION["rol"] !== $rol) {
+            header("Location: /edu_games/index.php");
+            exit;
+        }
+    }
+}
+if (!function_exists("nombreCompleto")) {
+    function nombreCompleto() {
+        return trim(($_SESSION["nombres"] ?? "") . " " . ($_SESSION["apellidos"] ?? ""));
+    }
+}
+if (!function_exists("mensaje")) {
+    function mensaje($tipo, $texto) {
+        $_SESSION["mensaje"] = ["tipo"=>$tipo, "texto"=>$texto];
+    }
+}
+if (!function_exists("mostrarMensaje")) {
+    function mostrarMensaje() {
+        if (!empty($_SESSION["mensaje"])) {
+            $m = $_SESSION["mensaje"];
+            echo '<div class="alerta '.limpiar($m["tipo"]).'">'.limpiar($m["texto"]).'</div>';
+            unset($_SESSION["mensaje"]);
+        }
+    }
+}
+function ir($url) {
+    header("Location: ".$url);
+    exit;
+}
+
+========================================
+ARCHIVO: includes\header.php
+========================================
+<?php // La cabecera se genera desde app.php ?>
+
+========================================
+ARCHIVO: includes\footer.php
+========================================
+<?php // El pie se genera desde app.php ?>
+
+========================================
+ARCHIVO: css\estilos.css
+========================================
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap');
+:root{--vino:#720d32;--vino2:#4a0925;--rosa:#a52b55;--fondo:#f6f3f5;--texto:#29232a;--muted:#817781;--linea:#eee7ec;--blanco:#fff;--sombra:0 14px 36px rgba(67,17,43,.08)}*{box-sizing:border-box}body{margin:0;background:var(--fondo);color:var(--texto);font-family:'DM Sans',Arial,sans-serif;font-size:14px}.layout{min-height:100vh}.sidebar{position:fixed;inset:0 auto 0 0;width:265px;padding:25px 18px;background:linear-gradient(155deg,#7e153d 0%,#5a0b2d 48%,#31071d 100%);color:#fff;display:flex;flex-direction:column;box-shadow:8px 0 30px rgba(54,4,28,.12);z-index:5}.marca{display:flex;align-items:center;gap:12px;text-decoration:none;color:#fff;padding:8px 10px 30px}.marca-icono{display:grid;place-items:center;width:43px;height:43px;border-radius:14px;background:linear-gradient(145deg,#f4b7cb,#fff);color:#64102f;font-size:23px;box-shadow:0 6px 18px #21000f55}.marca b{display:block;font:800 18px Manrope,sans-serif;letter-spacing:1px}.marca small{display:block;font-size:9px;letter-spacing:2px;color:#e9b9cb;margin-top:4px}.menu-titulo{padding:12px 12px 9px;color:#d9aabc;font-size:10px;font-weight:800;letter-spacing:1.7px}.menu{display:grid;gap:6px}.menu a,.salir{display:flex;align-items:center;gap:13px;padding:12px 13px;color:#f6e9ee;text-decoration:none;border:1px solid transparent;border-radius:11px;transition:.2s;font-weight:600}.menu a:hover,.menu a.activo{background:linear-gradient(100deg,#ffffff2b,#ffffff0c);border-color:#ffffff28;color:#fff;transform:translateX(3px);box-shadow:0 5px 15px #21000f25}.ico{width:23px;text-align:center;font-size:18px;color:#f1bfd0}.sidebar-pie{margin-top:auto;border-top:1px solid #ffffff24;padding:18px 5px 12px;display:flex;align-items:center;gap:10px}.avatar-mini{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#f3d2df;color:#64102f;font-weight:800;font-size:16px}.sidebar-pie b,.sidebar-pie small{display:block}.sidebar-pie b{font-size:12px;max-width:165px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sidebar-pie small{font-size:11px;color:#dfb6c6;margin-top:3px}.salir{font-size:12px;padding:10px 13px;background:#ffffff0c;border-color:#ffffff16}.main{margin-left:265px;min-height:100vh;padding:30px 34px 50px}.contenido{max-width:1450px;margin:auto}.topbar{display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:28px}.topbar h1{font:800 clamp(25px,3vw,34px) Manrope,sans-serif;margin:4px 0 5px;letter-spacing:-.8px}.topbar p{margin:0;color:var(--muted);font-size:13px}.eyebrow{font-size:10px;letter-spacing:2px;color:var(--rosa);font-weight:800}.usuario-chip{background:#fff;border:1px solid var(--linea);padding:11px 16px;border-radius:30px;box-shadow:0 5px 16px #4b16300a;font-weight:700;color:#5d3447;white-space:nowrap}.usuario-chip span{color:#2d9a6d;font-size:10px;margin-right:5px}.tarjetas{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:17px;margin-bottom:22px}.tarjeta{position:relative;overflow:hidden;background:#fff;border:1px solid var(--linea);border-radius:17px;padding:21px;box-shadow:var(--sombra);min-height:140px}.tarjeta:after{content:'';position:absolute;width:110px;height:110px;border-radius:50%;right:-38px;top:-42px;background:linear-gradient(135deg,#f8e6ed,#fff8fa)}.tarjeta-icono{position:relative;z-index:1;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:#f8eaf0;color:var(--vino);font-size:19px;margin-bottom:12px}.nombre{color:var(--muted);font-size:12px;font-weight:600}.numero{font:800 30px Manrope,sans-serif;color:var(--vino);margin-top:5px}.panel{background:#fff;border:1px solid var(--linea);border-radius:17px;padding:23px;margin:0 0 20px;box-shadow:var(--sombra)}.panel h2{font:800 18px Manrope,sans-serif;margin:0 0 18px}.panel-cabecera{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:14px}.panel-cabecera h2{margin:0}.bienvenida{background:linear-gradient(115deg,#fff 0%,#fff7fa 100%);padding:30px}.bienvenida h2{font-size:25px;margin:10px 0}.bienvenida p{color:var(--muted);max-width:650px;line-height:1.7}.etiqueta{display:inline-block;padding:6px 10px;border-radius:30px;background:#f8eaf0;color:var(--vino);font-size:10px;font-weight:800;letter-spacing:.7px}.campo{display:flex;flex-direction:column;gap:7px;margin:0 0 15px}.campo label{font-size:12px;font-weight:700;color:#594d56}.campo input,.campo select,.campo textarea,td select{width:100%;border:1px solid #e7dce3;border-radius:9px;background:#fff;padding:11px 12px;font:inherit;color:var(--texto);outline:none;transition:.2s}.campo textarea{min-height:95px;resize:vertical}.campo input:focus,.campo select:focus,.campo textarea:focus{border-color:#a34b6c;box-shadow:0 0 0 3px #a34b6c17}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid #5a092b;border-radius:9px;background:linear-gradient(110deg,#80163e,#530a2a);color:#fff;padding:11px 17px;font:700 12px 'DM Sans',sans-serif;text-decoration:none;cursor:pointer;box-shadow:0 5px 12px #5a092b24;transition:.2s}.btn:hover{transform:translateY(-2px);box-shadow:0 8px 17px #5a092b30}.btn-secundario{background:#fff;color:var(--vino);border-color:#e3cbd5;box-shadow:none}.tabla-contenedor{width:100%;overflow:auto;border:1px solid var(--linea);border-radius:11px}table{width:100%;border-collapse:collapse;min-width:650px}th{background:#fbf5f8;color:#75445a;text-align:left;font-size:10px;letter-spacing:.7px;text-transform:uppercase;padding:13px 14px;white-space:nowrap}td{padding:13px 14px;border-top:1px solid #f0eaf0;font-size:12px;vertical-align:middle}tr:hover td{background:#fffbfd}.vacio{text-align:center;color:var(--muted);padding:25px}.accion{border:0;background:none;color:#7b1740;font:700 11px 'DM Sans';cursor:pointer;text-decoration:none;padding:4px 6px}.accion:hover{text-decoration:underline}.peligro{color:#bd354d}.inline{display:inline-block;margin:0 2px}.estado{padding:5px 9px;border-radius:20px;font-size:10px;font-weight:800}.verde{background:#e5f6ed;color:#24794e}.gris{background:#f0edf0;color:#746b73}.alerta{padding:12px 15px;border-radius:10px;margin-bottom:18px;font-size:13px}.alerta.ok{background:#e8f7ef;color:#236b48;border:1px solid #ccebd9}.alerta.error{background:#fff0f1;color:#a52c43;border:1px solid #f5d0d6}.opcion{display:flex;align-items:center;gap:12px;padding:13px 15px;margin:10px 0;border:1px solid #eadfe5;border-radius:11px;cursor:pointer;font-weight:600}.opcion:hover{background:#fff7fa;border-color:#c78ba2}.opcion input{accent-color:#75123a}.opcion span{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:#f8eaf0;color:var(--vino);font-weight:800}.progreso{display:flex;justify-content:space-between;color:var(--muted);font-weight:700;font-size:12px;margin-bottom:9px}.barra-progreso{height:7px;background:#f0e8ed;border-radius:20px;overflow:hidden;margin-bottom:25px}.barra-progreso span{display:block;height:100%;background:linear-gradient(90deg,#a52b55,#e18aa8);border-radius:20px}.juego-panel h2{font-size:22px;line-height:1.5}.resultado-final{text-align:center;padding:45px}.resultado-final .numero{font-size:55px;margin:15px}.login-fondo{min-height:100vh;display:grid;place-items:center;padding:25px;background:radial-gradient(circle at 15% 20%,#f6dce6,transparent 32%),linear-gradient(135deg,#4a0925,#8b1c48)}.login-caja{width:min(100%,520px);padding:35px;background:#fff;border-radius:20px;box-shadow:0 25px 70px #21000f55}.login-caja h1{text-align:center;color:var(--vino);font:800 28px Manrope;margin:0 0 7px}.login-caja .sub{text-align:center;color:var(--muted);margin:0 0 24px}.login-caja .btn{width:100%;margin-top:5px}.enlace{color:var(--vino);font-weight:700}.login-caja .form-grid{gap:0 12px}@media(max-width:900px){.sidebar{width:220px}.main{margin-left:220px;padding:24px 20px}.sidebar{padding:18px 12px}}@media(max-width:650px){.sidebar{position:relative;width:auto;min-height:auto;padding:12px}.marca{padding:5px 8px 12px}.menu{display:flex;overflow:auto;padding-bottom:6px}.menu-titulo,.sidebar-pie,.salir{display:none}.menu a{flex:0 0 auto;padding:9px 11px;font-size:11px}.main{margin:0;padding:20px 13px}.topbar{align-items:flex-start;flex-direction:column}.form-grid{grid-template-columns:1fr}.panel{padding:17px}.panel-cabecera{align-items:flex-start;flex-direction:column}.login-caja{padding:25px 20px}}
+
+
+========================================
+ARCHIVO: index.php
+========================================
+<?php
+require_once __DIR__.'/includes/funciones.php';
+if(empty($_SESSION['id_usuario'])){ir('/edu_games/login.php');}
+$rol=$_SESSION['rol']??'';
+$destinos=['administrador'=>'/edu_games/admin/dashboard.php','docente'=>'/edu_games/docente/dashboard.php','estudiante'=>'/edu_games/estudiante/dashboard.php'];
+if(isset($destinos[$rol]))ir($destinos[$rol]);
+ir('/edu_games/login.php');
+
+
+========================================
+ARCHIVO: login.php
+========================================
+<?php
+require_once __DIR__."/includes/funciones.php";
+if(!empty($_SESSION["id_usuario"]))ir("/edu_games/index.php");
+$error="";
+if($_SERVER["REQUEST_METHOD"]==="POST"){
+ csrf_validar();
+ $usuario=trim($_POST["usuario"]??"");$password=$_POST["password"]??"";
+ $q=$conexion->prepare("SELECT * FROM usuarios WHERE usuario=? OR dni=? LIMIT 1");
+ $q->execute([$usuario,$usuario]);$u=$q->fetch();
+ if($u && password_verify($password,$u["password"])){
+   if($u["estado"]!=="Activo")$error="Tu cuenta estÃ¡ pendiente de aprobaciÃ³n o estÃ¡ desactivada.";
+   else{
+    session_regenerate_id(true);
+    $_SESSION["id_usuario"]=$u["id_usuario"];$_SESSION["nombres"]=$u["nombres"];
+    $_SESSION["apellidos"]=$u["apellidos"];$_SESSION["rol"]=$u["rol"];
+    ir("/edu_games/index.php");
+   }
+ }else $error="Usuario, DNI o contraseÃ±a incorrectos.";
+}
+?><!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Iniciar sesiÃ³n | EDU GAMES</title><link rel="stylesheet" href="css/estilos.css"></head><body><div class="login-fondo"><div class="login-caja"><h1>EDU GAMES</h1><p class="sub">Aprender jugando es mÃ¡s divertido</p><?php mostrarMensaje(); if($error)echo '<div class="alerta error">'.limpiar($error).'</div>';?><form method="post"><?=csrf_campo()?><div class="campo"><label>Usuario o DNI</label><input name="usuario" required></div><div class="campo"><label>ContraseÃ±a</label><input type="password" name="password" required></div><button class="btn">Ingresar</button></form><p class="sub">Â¿No tienes cuenta? <a class="enlace" href="registro.php">RegÃ­strate aquÃ­</a></p></div></div></body></html>
+
+========================================
+ARCHIVO: registro.php
+========================================
+<?php
+require_once __DIR__.'/includes/funciones.php';
+$error='';
+if($_SERVER['REQUEST_METHOD']==='POST'){
+ csrf_validar();
+ try{
+  $rol=$_POST['rol']??'estudiante';if(!in_array($rol,['docente','estudiante'],true))throw new Exception('Tipo de cuenta no vÃ¡lido.');
+  $dni=trim($_POST['dni']??'');$usuario=trim($_POST['usuario']??'');$nombres=trim($_POST['nombres']??'');$apellidos=trim($_POST['apellidos']??'');$correo=trim($_POST['correo']??'');$pass=$_POST['password']??'';
+  if(!preg_match('/^[0-9]{8}$/',$dni))throw new Exception('El DNI debe tener exactamente 8 nÃºmeros.');
+  if($nombres===''||$apellidos===''||$usuario==='')throw new Exception('Completa todos los datos obligatorios.');
+  if(strlen($pass)<6)throw new Exception('La contraseÃ±a debe tener al menos 6 caracteres.');
+  $grado=($rol==='estudiante'&&($_POST['id_grado']??'')!=='')?(int)$_POST['id_grado']:null;
+  $seccion=($rol==='estudiante'&&($_POST['id_seccion']??'')!=='')?(int)$_POST['id_seccion']:null;
+  if($rol==='estudiante'&&!$grado)throw new Exception('Selecciona tu grado.');
+  if($seccion){$check=$conexion->prepare('SELECT COUNT(*) FROM secciones WHERE id_seccion=? AND id_grado=?');$check->execute([$seccion,$grado]);if(!(int)$check->fetchColumn())throw new Exception('La secciÃ³n no corresponde al grado seleccionado.');}
+  $estado=$rol==='docente'?'Inactivo':'Activo';
+  $q=$conexion->prepare('INSERT INTO usuarios(nombres,apellidos,dni,usuario,correo,password,rol,id_grado,id_seccion,estado) VALUES(?,?,?,?,?,?,?,?,?,?)');
+  $q->execute([$nombres,$apellidos,$dni,$usuario,$correo!==''?$correo:null,password_hash($pass,PASSWORD_DEFAULT),$rol,$grado,$seccion,$estado]);
+  mensaje('ok',$rol==='docente'?'Registro enviado. El administrador debe aprobar tu cuenta.':'Registro completado. Ya puedes iniciar sesiÃ³n.');ir('/edu_games/login.php');
+ }catch(Throwable $e){$error=$e->getMessage();}
+}
+$grados=$conexion->query('SELECT * FROM grados ORDER BY nivel,numero')->fetchAll();$secciones=$conexion->query('SELECT * FROM secciones ORDER BY id_grado,nombre')->fetchAll();
+?><!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Registro | EDU GAMES</title><link rel="stylesheet" href="css/estilos.css"></head><body><div class="login-fondo"><div class="login-caja"><h1>Crear cuenta</h1><p class="sub">Ãšnete a EDU GAMES</p><?php if($error)echo '<div class="alerta error">'.limpiar($error).'</div>';?><form method="post"><?=csrf_campo()?><div class="form-grid"><div class="campo"><label>Nombres</label><input name="nombres" required></div><div class="campo"><label>Apellidos</label><input name="apellidos" required></div><div class="campo"><label>DNI</label><input name="dni" maxlength="8" pattern="[0-9]{8}" required></div><div class="campo"><label>Usuario</label><input name="usuario" required></div><div class="campo"><label>Correo (opcional)</label><input type="email" name="correo"></div><div class="campo"><label>ContraseÃ±a</label><input type="password" name="password" minlength="6" required></div><div class="campo"><label>Tipo de cuenta</label><select name="rol" id="rol"><option value="estudiante">Estudiante</option><option value="docente">Docente</option></select></div><div class="campo" id="grupo-grado"><label>Grado</label><select name="id_grado" id="grado"><option value="">Seleccionar</option><?php foreach($grados as $g)echo '<option value="'.(int)$g['id_grado'].'">'.limpiar($g['nivel'].' '.$g['numero'].'Â°').'</option>';?></select></div><div class="campo" id="grupo-seccion"><label>SecciÃ³n (opcional)</label><select name="id_seccion"><option value="">Seleccionar</option><?php foreach($secciones as $s)echo '<option value="'.(int)$s['id_seccion'].'">'.limpiar($s['nombre']).'</option>';?></select></div></div><button class="btn">Registrarme</button></form><p class="sub" style="margin-top:20px"><a class="enlace" href="login.php">Volver al inicio de sesiÃ³n</a></p></div></div><script>const rol=document.getElementById('rol');function campos(){const docente=rol.value==='docente';document.getElementById('grupo-grado').hidden=docente;document.getElementById('grupo-seccion').hidden=docente;document.getElementById('grado').required=!docente;}rol.addEventListener('change',campos);campos();</script></body></html>
+
+========================================
+ARCHIVO: crear_admin.php
+========================================
+<?php
+require_once __DIR__."/includes/funciones.php";
+$mensaje="";
+if($_SERVER["REQUEST_METHOD"]==="POST"){
+ csrf_validar();
+ try{
+  $q=$conexion->prepare("SELECT COUNT(*) FROM usuarios WHERE rol='administrador'");
+  $q->execute();
+  if((int)$q->fetchColumn()>0)throw new Exception("Ya existe un administrador. Esta pÃ¡gina no permite crear otro.");
+  $q=$conexion->prepare("INSERT INTO usuarios(nombres,apellidos,dni,usuario,correo,password,rol,estado) VALUES(?,?,?,?,?,?, 'administrador','Activo')");
+  $q->execute([trim($_POST["nombres"]),trim($_POST["apellidos"]),trim($_POST["dni"]),trim($_POST["usuario"]),trim($_POST["correo"]),password_hash($_POST["password"],PASSWORD_DEFAULT)]);
+  $mensaje="Administrador creado. Ya puedes iniciar sesiÃ³n.";
+ }catch(Throwable $e){$mensaje=$e->getMessage();}
+}
+?><!doctype html><html lang="es"><head><meta charset="utf-8"><link rel="stylesheet" href="css/estilos.css"><title>Crear administrador</title></head><body><div class="login-fondo"><div class="login-caja"><h1>EDU GAMES</h1><p class="sub">ConfiguraciÃ³n inicial del administrador</p><?php if($mensaje)echo '<div class="alerta">'.limpiar($mensaje).'</div>';?><form method="post"><?=csrf_campo()?><div class="campo"><label>Nombres</label><input name="nombres" required></div><div class="campo"><label>Apellidos</label><input name="apellidos" required></div><div class="campo"><label>DNI (8 dÃ­gitos)</label><input name="dni" maxlength="8" required></div><div class="campo"><label>Usuario</label><input name="usuario" required></div><div class="campo"><label>Correo</label><input name="correo" type="email"></div><div class="campo"><label>ContraseÃ±a</label><input name="password" type="password" minlength="6" required></div><button class="btn">Crear administrador</button></form><p class="sub"><a class="enlace" href="login.php">Ir al inicio de sesiÃ³n</a></p></div></div></body></html>
+
+========================================
+ARCHIVO: ajax\cargar_preguntas.php
+========================================
+[ARCHIVO VACIO]
+
+
+========================================
+ARCHIVO: ajax\guardar_respuesta.php
+========================================
+[ARCHIVO VACIO]
+
+
+========================================
+ARCHIVO: ajax\guardar_resultado.php
+========================================
+[ARCHIVO VACIO]
+
+
+========================================
+ARCHIVO: ajax\obtener_ranking.php
+========================================
+[ARCHIVO VACIO]

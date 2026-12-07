@@ -1,0 +1,5 @@
+CORRECCION DE INSTALACION
+
+El instalador fue corregido: las tablas ahora se crean en orden de dependencias para que MariaDB pueda resolver las claves foraneas.
+
+Si la importacion anterior fallo a mitad de camino, vuelve a importar este archivo INSTALACION_DESDE_CERO.sql. ATENCION: el instalador elimina y crea de nuevo edu_games. Ejecuta despues el SQL de recuperacion de datos, no antes.

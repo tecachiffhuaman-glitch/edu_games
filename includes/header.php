@@ -1,0 +1,1 @@
+<?php // La cabecera se genera desde app.php ?>

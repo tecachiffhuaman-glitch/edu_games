@@ -1,0 +1,19 @@
+EDU GAMES - VERSION CORREGIDA
+
+1. Copia de seguridad: antes de instalar, el script PowerShell crea una copia completa de la carpeta C:\xampp\htdocs\edu_games.
+2. La versión corregida conserva la base de datos existente. No ejecuta DROP, TRUNCATE ni modifica la estructura SQL.
+3. Configuración de conexión: config/conexion.php usa MySQL local, usuario root, contraseña vacía y base de datos edu_games. Si tu XAMPP usa otra contraseña, modifica ese archivo.
+4. Requisitos: Apache y MySQL activos en XAMPP; PHP con PDO MySQL; base de datos edu_games con las tablas existentes del proyecto.
+5. Acceso: http://localhost/edu_games/
+6. Si necesitas crear el primer administrador: http://localhost/edu_games/crear_admin.php
+
+Funciones incluidas en esta versión:
+- Inicio de sesión y registro por DNI o usuario.
+- Registro de docentes pendiente de aprobación; registro de estudiantes activo.
+- Administración de usuarios, grados, secciones, áreas y juegos.
+- Banco de preguntas y creación de preguntas con opciones.
+- Cuestionarios docentes con modalidad, cantidad y dificultad configurables.
+- Partidas aleatorias que respetan la cantidad y dificultad configuradas.
+- Resultados de estudiantes, docentes y administración.
+
+Nota: esta entrega completa los flujos principales de administración, creación y resolución de cuestionarios. Los subdirectorios de juegos por asignatura son accesos de compatibilidad; todavía no contienen minijuegos independientes distintos del sistema de cuestionarios.

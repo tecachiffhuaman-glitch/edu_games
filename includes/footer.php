@@ -1,0 +1,1 @@
+<?php // El pie se genera desde app.php ?>

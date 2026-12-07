@@ -1,0 +1,1 @@
+<?php // Menú común generado desde app.php ?>

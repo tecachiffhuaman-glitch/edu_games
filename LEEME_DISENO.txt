@@ -1,0 +1,31 @@
+EDU GAMES | ACTUALIZACION VISUAL BLANCO + GUINDA
+
+Esta actualización reorganiza la presentación visual sin cambiar tablas, registros ni contraseñas.
+
+DISEÑO
+- Interfaz blanca con acentos guinda y superficies claras.
+- Menú lateral blanco con navegación guinda.
+- Botones con degradado, relieve sutil y estados hover/focus.
+- Tarjetas, paneles, formularios, tablas y mensajes con estilo uniforme.
+- Adaptación para escritorio, tabletas y móviles.
+- Login y Aventura de conocimientos con hojas CSS separadas.
+
+ARCHIVOS PRINCIPALES
+- css/tema-futurista.css: tema global.
+- css/aventura.css: estilos de la aventura.
+- js/interfaz.js: mejoras globales de interfaz ya existentes.
+- js/aventura.js: temporizador y comportamiento de la aventura.
+- app.php: carga de recursos y corrección de caracteres visibles del menú.
+- login.php: carga del tema y marca visual.
+- estudiante/aventura.php: usa CSS y JS externos, sin estilos ni scripts incrustados.
+
+INSTALACION
+1. Extrae el ZIP.
+2. Ejecuta APLICAR_DISENO.ps1 desde PowerShell. El script copia únicamente los archivos visuales indicados.
+3. Abre http://localhost/edu_games/ y presiona Ctrl + F5.
+
+IMPORTANTE
+- No importes ningún archivo SQL por esta actualización.
+- No se crea respaldo.
+- No se ejecuta DROP, CREATE, ALTER, TRUNCATE ni DELETE sobre la base de datos.
+- La lógica de autenticación, roles, cuestionarios, preguntas, ranking y registros no se modifica intencionalmente.

@@ -1,0 +1,32 @@
+# EDU GAMES — paquete profesional desde cero
+
+## Contenido
+- Proyecto PHP original consolidado (administración, docentes, estudiantes, cuestionarios, preguntas, opciones, resultados, perfiles, rankings y logros).
+- Base de datos nueva `edu_games` con catálogos iniciales, grados de secundaria 1.º–5.º y secciones A–R.
+- Sin tabla `docente_secciones`: los docentes gestionan estudiantes de cualquier grado/sección.
+- Reglas de integridad para que cada estudiante tenga una sección del mismo grado. Los docentes y administradores no guardan grado/sección.
+- Aventura independiente: tres vidas, escudo cada tres aciertos consecutivos, golpe por error o tiempo agotado, preguntas aleatorias que vuelven a rotar al agotarse. Puntajes separados del ranking de cuestionarios.
+
+## Instalación limpia (ATENCIÓN: BORRA LOS DATOS ANTERIORES)
+1. Detén cualquier tarea de edición y haz una copia de seguridad de tu carpeta `C:\xampp\htdocs\edu_games`.
+2. En phpMyAdmin, exporta la base `edu_games` si necesitas conservarla.
+3. Copia la carpeta `edu_games` de este ZIP a `C:\xampp\htdocs\edu_games` (reemplaza la anterior solo después del respaldo).
+4. En phpMyAdmin abre la pestaña SQL e importa `sql/INSTALACION_DESDE_CERO.sql`. El script ejecuta `DROP DATABASE IF EXISTS edu_games`; elimina la base anterior y crea una limpia.
+5. Revisa `config/conexion.php` si tu usuario/clave de MySQL no son los valores locales típicos de XAMPP.
+6. Abre `http://localhost/edu_games/crear_admin.php` y registra el primer administrador. Esta página impide crear otro administrador cuando ya existe uno.
+7. Inicia sesión en `http://localhost/edu_games/login.php`.
+
+## Primer uso
+- El administrador registra docentes, áreas/preguntas y revisa catálogos.
+- El docente registra estudiantes individualmente o importa CSV. Campos obligatorios del CSV: `nombres,dni,sexo,fecha_nacimiento`; opcionales: `apellidos,nombre_padre,telefono_padre,nombre_madre,telefono_madre`. DNI de 8 dígitos; usuario y contraseña inicial = DNI.
+- Cada estudiante debe quedar asignado a un grado y sección existentes.
+- Para jugar Aventura, registra preguntas activas con al menos dos opciones para el grado del estudiante (o preguntas generales sin grado).
+
+## Requisitos
+- XAMPP con Apache, PHP 8.1+ y MariaDB/MySQL 10.4+; extensiones PDO y pdo_mysql habilitadas.
+- Importa la base antes de abrir el sitio.
+
+## Seguridad y alcance
+- El instalador SQL es destructivo. No lo ejecutes sobre la base que deseas conservar.
+- No hay registro público de estudiantes. La creación de cuentas se realiza desde el administrador/docente.
+- La aventura guarda resultados en `aventura_*`; no suma puntos al ranking de cuestionarios.

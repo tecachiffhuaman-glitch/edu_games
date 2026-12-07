@@ -1,0 +1,118 @@
+/* EDU GAMES | Aventura de conocimientos */
+.av-wrap{width:min(1120px,100%);margin:0 auto;padding:28px clamp(14px,3vw,28px) 46px}
+.av-back{display:inline-flex;align-items:center;gap:8px;margin:0 0 16px;color:var(--vino);font-weight:750;text-decoration:none}
+.av-back:hover{text-decoration:underline}
+.av-hero{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:28px;padding:clamp(22px,4vw,38px);border:1px solid #ead5de;border-radius:24px;background:radial-gradient(circle at 85% 15%,rgba(255,255,255,.75),transparent 28%),linear-gradient(125deg,#fff 0%,#fff8fb 58%,#f4e3ea 100%);box-shadow:0 16px 42px rgba(64,13,34,.09)}
+.av-hero:after{content:"";position:absolute;z-index:-1;width:260px;height:260px;right:10%;bottom:-205px;border:1px solid rgba(116,22,56,.12);border-radius:50%;box-shadow:0 0 0 25px rgba(116,22,56,.025),0 0 0 55px rgba(116,22,56,.02)}
+.av-hero h1{margin:0 0 12px;color:var(--vino-oscuro);font-size:clamp(25px,4vw,38px);letter-spacing:-1px}
+.av-hero p{max-width:680px;margin:8px 0;color:#685762;line-height:1.7}
+.av-hero img{width:clamp(145px,22vw,225px);max-height:210px;object-fit:contain;filter:drop-shadow(0 14px 18px rgba(64,13,34,.16))}
+.av-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:20px 0}
+.av-stat{min-width:0;padding:17px 19px;border:1px solid #eee3e8;border-radius:17px;background:#fff;box-shadow:0 8px 22px rgba(64,13,34,.055)}
+.av-stat span{display:block;margin-bottom:7px;color:#887782;font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase}
+.av-stat b{display:block;color:var(--vino-oscuro);font-size:clamp(16px,2vw,22px);overflow-wrap:anywhere}
+.av-question{padding:clamp(20px,3vw,30px);border:1px solid #eee3e8;border-radius:21px;background:#fff;box-shadow:0 12px 32px rgba(64,13,34,.07)}
+.av-question h2{margin:18px 0;color:#321321;font-size:clamp(19px,2.5vw,26px);line-height:1.45}
+.av-count-wrap{float:right;color:var(--vino);font-weight:800}
+.av-time{height:9px;margin:12px 0 22px;overflow:hidden;border-radius:20px;background:#f1e9ed}
+.av-time span{display:block;width:100%;height:100%;border-radius:inherit;background:linear-gradient(90deg,#67132f,#a73a62,#d58aa5);transition:width 1s linear}
+.av-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.av-options label{display:flex;align-items:flex-start;gap:10px;min-height:60px;padding:15px;border:1px solid #e9dfe4;border-radius:14px;background:#fff;color:#493a43;line-height:1.5;cursor:pointer;transition:border-color .2s,background .2s,transform .2s,box-shadow .2s}
+.av-options label:hover{transform:translateY(-2px);border-color:#c58ba1;background:#fff9fb;box-shadow:0 7px 18px rgba(116,22,56,.07)}
+.av-options label:has(input:checked){border-color:#8e315f;background:#fbf0f4;box-shadow:0 0 0 3px rgba(116,22,56,.07)}
+.av-options input{flex:0 0 auto;margin:3px 0 0;accent-color:var(--vino)}
+.av-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:12px 22px;border:1px solid #5d102e;border-radius:12px;background:linear-gradient(115deg,#8a2449,#4d0d27);color:#fff;text-decoration:none;font-weight:800;box-shadow:0 8px 18px rgba(93,16,46,.2);transition:transform .2s,box-shadow .2s,filter .2s;cursor:pointer}
+.av-btn:hover{transform:translateY(-2px);filter:saturate(1.08);box-shadow:0 12px 24px rgba(93,16,46,.25)}
+.av-flash{margin:16px 0;padding:14px 17px;border:1px solid #f0d7a7;border-radius:13px;background:#fff8e9;color:#805719;line-height:1.55}
+.av-hidden{display:none!important}
+.av-history{margin-top:18px}
+.av-history h3{margin:0 0 15px;color:var(--vino-oscuro)}
+.av-history-table{width:100%;overflow:auto;border:1px solid #eee5e9;border-radius:13px}
+.av-history-table table{width:100%;min-width:560px}
+@media(max-width:720px){.av-hero{align-items:flex-start}.av-hero img{width:130px}.av-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.av-options{grid-template-columns:1fr}}
+@media(max-width:480px){.av-hero{display:block}.av-hero img{display:block;width:150px;margin:12px auto 0}.av-stat{padding:14px}.av-wrap{padding-inline:12px}}
+
+/* Selector de avatares del jugador */
+.av-avatar-panel{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:18px 0;padding:20px 22px;border:1px solid #eee3e8;border-radius:18px;background:#fff;box-shadow:0 8px 24px rgba(64,13,34,.055)}
+.av-avatar-panel h3{margin:0 0 5px;color:var(--vino-oscuro)}.av-avatar-panel p{margin:0;color:#887782;font-size:12px}
+.av-avatar-form{display:flex;align-items:center;justify-content:flex-end;gap:9px;flex-wrap:wrap}
+.av-avatar-option{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:66px;padding:8px 9px;border:1px solid #eadfe5;border-radius:13px;background:#fff;cursor:pointer;transition:.2s}
+.av-avatar-option input{position:absolute;opacity:0;pointer-events:none}.av-avatar-option span{font-size:29px;line-height:1.2}.av-avatar-option small{font-size:10px;color:#74616b;font-weight:700}.av-avatar-option:has(input:checked),.av-avatar-option.activo{border-color:#8e315f;background:#fbf0f4;box-shadow:0 0 0 3px rgba(116,22,56,.07)}
+.av-stat-avatar b{font-size:34px!important}.av-count-wrap strong{display:inline-grid;place-items:center;min-width:36px;padding:4px 7px;border-radius:9px;background:#f8eaf0;font-size:20px;font-variant-numeric:tabular-nums}
+@media(max-width:720px){.av-avatar-panel{align-items:flex-start;flex-direction:column}.av-avatar-form{justify-content:flex-start}.av-avatar-form .av-btn{width:100%}}
+
+
+/* FONDO ESPACIAL ANIMADO EDU GAMES */
+
+body {
+    position: relative;
+    isolation: isolate;
+    overflow-x: hidden;
+    background: linear-gradient(
+        135deg,
+        #050522,
+        #10104a,
+        #190b3d,
+        #071c43
+    );
+}
+
+body::before,
+body::after {
+    content: "";
+    position: fixed;
+    inset: -100%;
+    pointer-events: none;
+    z-index: -1;
+    background-repeat: repeat;
+}
+
+body::before {
+    opacity: .9;
+    background-image:
+        radial-gradient(2px 2px at 40px 60px, #fff 99%, transparent),
+        radial-gradient(3px 3px at 150px 180px, #8be9ff 99%, transparent),
+        radial-gradient(3px 3px at 280px 100px, #fff 99%, transparent),
+        radial-gradient(2px 2px at 350px 280px, #d7aaff 99%, transparent),
+        radial-gradient(3px 3px at 500px 350px, #fff 99%, transparent);
+    background-size: 550px 400px;
+    animation: estrellas-movimiento 65s linear infinite;
+}
+
+body::after {
+    opacity: .65;
+    background-image:
+        radial-gradient(3px 3px at 90px 120px, #fff 99%, transparent),
+        radial-gradient(2px 2px at 240px 300px, #72eaff 99%, transparent),
+        radial-gradient(3px 3px at 400px 190px, #ffb7f5 99%, transparent);
+    background-size: 470px 350px;
+    animation: estrellas-movimiento 95s linear infinite reverse;
+}
+
+.av-wrap {
+    position: relative;
+    z-index: 1;
+    background: transparent;
+}
+
+@keyframes estrellas-movimiento {
+    from {
+        transform: translate3d(0, 0, 0);
+    }
+
+    to {
+        transform: translate3d(180px, 350px, 0);
+    }
+}
+
+#av-question {
+    scroll-margin-top: 24px;
+}
+
+#av-juego {
+    scroll-margin-top: 20px;
+}
+
+html {
+    scroll-behavior: smooth;
+}
